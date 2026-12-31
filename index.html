@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light dark"><link rel="icon" href="data:,">
+<title>daily_stock_analysis 股票智能分析 — 依原版文件重現展示</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:"Noto Sans TC",system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+:root{--bg:#f3f5f8;--panel:#fff;--ink:#17202b;--muted:#62707f;--line:#dde4ec;--acc:#0b6bcb;--good:#12805c;--warn:#b7791f;--bad:#c0392b;--chip:#eaf2fb}
+body.dark{--bg:#10151c;--panel:#1a222d;--ink:#e8eef5;--muted:#9fb0c1;--line:#2c3947;--acc:#5aa9e6;--chip:#22344a}
+header{background:linear-gradient(135deg,#0b3d66,#0b6bcb);color:#fff;padding:18px 16px}
+header h1{margin:0 0 6px;font-size:22px}header p{margin:3px 0;font-size:13px;opacity:.95;line-height:1.55}
+.banner{background:#fff3cd;color:#664d03;border-bottom:2px solid #e6c34a;padding:10px 16px;font-size:13px;line-height:1.6}
+body.dark .banner{background:#3a3115;color:#f2d98c}
+main{max-width:1180px;margin:auto;padding:14px;display:grid;gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+.card h2{margin:0 0 10px;font-size:17px}.card h3{margin:14px 0 6px;font-size:15px}
+.muted{color:var(--muted);font-size:13px;line-height:1.6}.small{font-size:12px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+input,select,textarea{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:9px;padding:10px;font-size:15px}
+input[type=text]{flex:1;min-width:220px}textarea{width:100%;min-height:70px}
+button{background:var(--acc);color:#fff;border:0;border-radius:9px;padding:10px 16px;font-size:15px;cursor:pointer}
+button.ghost{background:var(--chip);color:var(--ink)}button:disabled{opacity:.5}
+.chip{background:var(--chip);border-radius:999px;padding:5px 11px;font-size:13px;cursor:pointer;border:1px solid var(--line)}
+.tag{display:inline-block;border-radius:6px;padding:1px 7px;font-size:11px;font-weight:700;vertical-align:middle}
+.mock{background:#fde8c8;color:#7a4b00}.sub{background:#dbeafe;color:#1e40af}.blk{background:#fbd5d5;color:#7b1d1d}.real{background:#c9f0dd;color:#0b5c3f}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.stat{border:1px solid var(--line);border-radius:11px;padding:11px}.stat b{font-size:21px;display:block}.stat span{color:var(--muted);font-size:12px}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{border-bottom:1px solid var(--line);padding:7px 6px;text-align:left;vertical-align:top}
+canvas{width:100%;height:260px;display:block}
+pre{white-space:pre-wrap;background:var(--chip);border-radius:11px;padding:13px;font-size:13px;line-height:1.65;overflow:auto}
+.score{font-size:44px;font-weight:900}.buy{color:var(--good)}.hold{color:var(--warn)}.sell{color:var(--bad)}
+progress{width:100%;height:14px}.tabs{display:flex;gap:6px;flex-wrap:wrap}.tabs button{background:var(--chip);color:var(--ink)}.tabs button.on{background:var(--acc);color:#fff}
+.chat{max-height:300px;overflow:auto;display:grid;gap:8px}.msg{border:1px solid var(--line);border-radius:11px;padding:9px 12px;font-size:14px;line-height:1.6}.msg.me{background:var(--chip)}
+details summary{cursor:pointer;font-weight:700;padding:6px 0}
+@media(max-width:640px){.score{font-size:34px}canvas{height:200px}}
+</style></head><body>
+<header><h1>📈 股票智能分析系統（daily_stock_analysis）</h1>
+<p>原版：ZhuLinsen/daily_stock_analysis（MIT，約 78,916 星，星數為派工時數字）— 基於 AI 大模型的 A股／港股／美股／日股／韓股／台股／澳股自選股智能分析，每日自動分析 → 決策儀表盤 → 推送。</p>
+<p>原版倉庫：https://github.com/ZhuLinsen/daily_stock_analysis（繁中 README：docs/README_CHT.md）</p></header>
+<div class="banner"><b>誠實標示：本頁是依原版公開文件／README 重現的展示站，不是原版軟體。</b>未執行、未安裝原版程式。行情、基本面、新聞全為<b>示範數據（mock）</b>，由代碼種子確定性生成、指標與評分在本頁真計算；<b>沒有接 LLM、沒有即時行情、沒有真的推送</b>。不構成投資建議。逐項狀態見頁尾覆蓋清單（mock／子集 subset／blocked 逐項標明）。</div>
+<main>
+<section class="card"><h2>1️⃣ 自選股輸入與手動分析 <span class="tag mock">mock 數據</span> <span class="tag sub">子集</span></h2>
+<p class="muted">照原版 STOCK_LIST 格式：逗號分隔，如 <code>600519,hk00700,AAPL,7203.T,005930.KS,2330.TW,BHP.AX</code>。市場依原版範例後綴／前綴辨識（A股 6 位數字、hk 港股、.T 日股、.KS 韓股、.TW 台股、.AX 澳股、英文字母美股）。代碼／名稱補全僅內建示範清單（子集，原版含拼音／別名）。</p>
+<div class="row"><input type="text" id="codes" list="dl" value="2330.TW,600519,AAPL,hk00700" aria-label="股票代碼">
+<datalist id="dl"></datalist>
+<button id="run">▶ 開始分析</button><button class="ghost" id="theme">🌙 深色／淺色</button></div>
+<div class="row" id="quick" style="margin-top:9px"></div>
+<p class="muted small">智能匯入（子集）：貼上 CSV 文字或選 CSV 檔（第一欄為代碼）匯入；剪貼簿匯入需瀏覽器授權；圖片匯入、Excel 解析 <span class="tag blk">blocked</span>（本展示站未做）。</p>
+<textarea id="csv" placeholder="貼上 CSV，例如：&#10;2330.TW,台積電&#10;AAPL,Apple"></textarea>
+<div class="row" style="margin-top:8px"><button class="ghost" id="csvBtn">匯入 CSV 文字</button>
+<label class="chip">選 CSV 檔<input type="file" id="csvFile" accept=".csv,.txt" hidden></label>
+<button class="ghost" id="clipBtn">剪貼簿匯入</button><span class="muted small" id="impMsg"></span></div>
+<div id="prog" style="display:none;margin-top:10px"><progress id="bar" max="100" value="0"></progress><div class="muted small" id="step"></div></div>
+</section>
+
+<section class="card"><h2>2️⃣ 決策儀表盤（AI 決策報告） <span class="tag mock">mock：規則引擎代替 LLM</span></h2>
+<div class="grid" id="dash"></div>
+<div class="row" style="margin:10px 0"><label>檢視個股 <select id="pick"></select></label><span class="muted small">評分由本頁指標真計算：趨勢／動能／RSI／量能／基本面／新聞情緒加權（權重為展示站自訂，非原版 LLM）。</span></div>
+<div id="report"></div>
+<h3>K 線與均線（示範 60 日） <span class="tag mock">mock 行情</span></h3>
+<canvas id="cv" width="1000" height="260"></canvas>
+<p class="muted small">藍=收盤、橘=MA5、紫=MA20、灰=MA60（不足 60 日以可用天數計）。下方量柱為示範成交量。</p>
+<div id="tech"></div><div id="fund"></div><div id="news"></div>
+</section>
+
+<section class="card"><h2>3️⃣ 推送預覽 <span class="tag mock">mock：只預覽不真的送</span></h2>
+<p class="muted">原版渠道：企業微信／飛書／Telegram／Discord／Slack／郵件。真推送需各自 Webhook／Token <span class="tag blk">blocked</span>；以下依原版 README「決策儀表盤」格式產生訊息預覽，可複製。</p>
+<div class="row"><select id="chan"><option>Telegram</option><option>Discord</option><option>Slack</option><option>郵件</option><option>企業微信</option><option>飛書</option></select>
+<button id="pushBtn">產生推送預覽</button><button class="ghost" id="copyPush">複製訊息</button><span class="muted small" id="pushMsg"></span></div>
+<pre id="pushOut">（先按「開始分析」，再產生預覽）</pre>
+<h3>大盤復盤 <span class="tag mock">mock</span></h3><pre id="market"></pre>
+</section>
+
+<section class="card"><h2>4️⃣ Agent 策略問股 <span class="tag sub">子集</span> <span class="tag mock">mock：規則回答非 LLM</span></h2>
+<p class="muted">原版：20 種內建策略、多輪追問、調用即時行情／K線／技術指標／新聞／風險、會話匯出、發送到通知渠道、後台執行（Web／Bot／API）。本頁僅 Web 子集：README 明列的 9 種策略可選（其餘 11 種 README 未列名，未盤點不杜撰），回答由已算指標組句；Bot／API／後台執行 <span class="tag blk">blocked</span>。</p>
+<div class="row"><select id="strat"></select><input type="text" id="q" placeholder="問這檔股票，例如：現在能買嗎？風險在哪？"><button id="ask">問股</button>
+<button class="ghost" id="exportChat">匯出會話</button></div>
+<div class="chat" id="chat" style="margin-top:10px"></div>
+</section>
+
+<section class="card"><h2>5️⃣ 工作台子集：歷史報告／Markdown／回測／持倉／配置</h2>
+<div class="tabs" id="tabs">
+<button data-t="hist" class="on">歷史報告</button><button data-t="md">完整 Markdown</button><button data-t="bt">回測</button><button data-t="hold">持倉</button><button data-t="cfg">配置管理</button><button data-t="deploy">部署方式（原版文件）</button></div>
+<div id="tabBody" style="margin-top:12px"></div>
+</section>
+
+<section class="card"><h2>6️⃣ 覆蓋清單（照原版 README_CHT 盤點編號）</h2>
+<p class="muted" id="covSum"></p><div style="overflow:auto"><table id="cov"><thead><tr><th>#</th><th>原版功能（README）</th><th>本頁狀態</th><th>說明</th></tr></thead><tbody></tbody></table></div>
+<p class="muted small">免責：原版 README 亦載明僅供學習研究、不構成投資建議。本頁所有價格／評分／建議皆為示範計算，勿據以交易。</p>
+</section>
+</main>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const DEMO=[["2330.TW","台積電"],["2317.TW","鴻海"],["600519","貴州茅台"],["000657","中鎢高新"],["600105","永鼎股份"],["300260","新萊應材"],["hk00700","騰訊控股"],["AAPL","Apple"],["NVDA","NVIDIA"],["7203.T","Toyota"],["005930.KS","Samsung"],["BHP.AX","BHP"],["0050.TW","元大台灣50 ETF"]];
+$("dl").innerHTML=DEMO.map(d=>`<option value="${d[0]}">${d[1]}</option>`).join("");
+$("quick").innerHTML=DEMO.map(d=>`<span class="chip" data-c="${d[0]}">${d[0]} ${d[1]}</span>`).join("");
+$("quick").onclick=e=>{const c=e.target.dataset.c;if(!c)return;const cur=$("codes").value.split(",").map(s=>s.trim()).filter(Boolean);if(!cur.includes(c))cur.push(c);$("codes").value=cur.join(",");};
+function marketOf(c){c=c.trim();if(/^hk/i.test(c))return"港股";if(/\.TW$/i.test(c))return"台股";if(/\.T$/i.test(c))return"日股";if(/\.KS$/i.test(c))return"韓股";if(/\.AX$/i.test(c))return"澳股 ASX";if(/^\d{6}$/.test(c))return"A股";if(/^[A-Za-z.\-]{1,6}$/.test(c))return"美股";return"未知市場";}
+function hash(s){let h=2166136261;for(const ch of s){h^=ch.codePointAt(0);h=Math.imul(h,16777619)}return h>>>0}
+function rng(seed){let a=seed;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function gen(code){const r=rng(hash(code.toUpperCase()));const base=20+r()*480,drift=(r()-0.46)*0.004,vol=0.008+r()*0.02;let p=base;const bars=[];
+for(let i=0;i<60;i++){const o=p;const ch=drift+(r()-0.5)*2*vol;p=Math.max(1,o*(1+ch));const hi=Math.max(o,p)*(1+r()*vol*0.6),lo=Math.min(o,p)*(1-r()*vol*0.6);
+bars.push({o,h:hi,l:lo,c:p,v:Math.round((0.5+r())*1e6*(1+Math.abs(ch)*18))});}
+const fund={pe:+(6+r()*44).toFixed(1),pb:+(0.6+r()*7).toFixed(2),roe:+(r()*32-4).toFixed(1),rev:+(r()*46-12).toFixed(1),eps:+(r()*46-12).toFixed(1),div:+(r()*5).toFixed(2),mcap:Math.round(200+r()*28000)};
+const sent=r();const newsT=[["業績／營收動態受市場關注",1],["法人動向與籌碼變化待觀察",0],["產業景氣與訂單能見度更新",1],["成本與匯率因素可能壓抑毛利",-1],["新產品／擴產計畫釋出",1],["監管與政策消息影響情緒",-1]];
+const news=[0,1,2].map(i=>{const t=newsT[Math.floor(r()*newsT.length)];return{title:t[0],tone:t[1],src:"示範新聞 mock（非 SerpAPI/Tavily 等真搜尋）",days:i+1};});
+return{code,name:(DEMO.find(d=>d[0].toUpperCase()===code.toUpperCase())||[])[1]||code,market:marketOf(code),bars,fund,news,sent};}
+const ma=(a,n)=>a.slice(-n).reduce((x,y)=>x+y,0)/Math.min(n,a.length);
+function rsi(c,n=14){let g=0,l=0;for(let i=c.length-n;i<c.length;i++){const d=c[i]-c[i-1];if(d>0)g+=d;else l-=d}return l===0?100:100-100/(1+g/l)}
+function analyze(s){const c=s.bars.map(b=>b.c),v=s.bars.map(b=>b.v),price=c.at(-1);
+const m5=ma(c,5),m20=ma(c,20),m60=ma(c,60),r=rsi(c),chg=(price/c.at(-2)-1)*100,mom20=(price/c.at(-21)-1)*100;
+const vr=ma(v,5)/ma(v,20),hi=Math.max(...s.bars.slice(-20).map(b=>b.h)),lo=Math.min(...s.bars.slice(-20).map(b=>b.l));
+let sc=50;const why=[];
+if(price>m20){sc+=10;why.push("價在 MA20 上")}else{sc-=10;why.push("價在 MA20 下")}
+if(m5>m20){sc+=8;why.push("MA5>MA20 短多")}else{sc-=8;why.push("MA5<MA20 短空")}
+sc+=Math.max(-12,Math.min(12,mom20*0.8));why.push("20日動能 "+mom20.toFixed(1)+"%");
+sc+=r>70?-8:r<30?8:(r-50)*0.15;why.push("RSI "+r.toFixed(0));
+sc+=vr>1.2?5:vr<0.8?-4:0;why.push("量比(5/20) "+vr.toFixed(2));
+sc+=s.fund.roe>15?6:s.fund.roe<0?-7:0;sc+=s.fund.rev>10?5:s.fund.rev<0?-5:0;sc+=s.fund.pe>40?-5:s.fund.pe<15?4:0;
+const tone=s.news.reduce((a,n)=>a+n.tone,0);sc+=tone*3;why.push("新聞情緒合計 "+tone);
+sc=Math.max(2,Math.min(98,Math.round(sc)));
+const act=sc>=68?"買入":sc<=38?"賣出":"觀望",trend=m5>m20&&price>m20?"看多":m5<m20&&price<m20?"看空":"震盪";
+const pts={ideal:Math.min(m20,price*0.97),second:Math.min(m60,price*0.93),stop:Math.min(lo*0.99,price*0.92),target:Math.max(hi*1.03,price*1.1)};
+const risks=[];if(r>70)risks.push("RSI 過熱（"+r.toFixed(0)+"），短線回檔風險");if(price<m20)risks.push("跌破 MA20，趨勢未扭轉前勿攤平");if(s.fund.pe>40)risks.push("本益比偏高（示範 "+s.fund.pe+"），估值容錯低");if(vr<0.8)risks.push("量能萎縮，突破可信度低");if(!risks.length)risks.push("示範數據下無明顯警報，仍須設停損");
+const cats=[];if(s.fund.rev>10)cats.push("營收成長（示範 +"+s.fund.rev+"%）提供基本面支撐");if(tone>0)cats.push("新聞情緒偏正（示範）");if(m5>m20)cats.push("短均線轉強，動能延續");if(!cats.length)cats.push("暫無明確催化，等待業績／事件確認（示範）");
+return{...s,price,chg,m5,m20,m60,rsi:r,mom20,vr,hi,lo,score:sc,act,trend,pts,risks,cats,why};}
+let RESULTS=[],HISTORY=[],HOLDINGS=[{code:"2330.TW",qty:1000,cost:900}];
+const f2=x=>x.toFixed(2);
+function render(){const n=RESULTS.length,b=RESULTS.filter(x=>x.act==="買入").length,h=n-b-RESULTS.filter(x=>x.act==="賣出").length,s=n-b-h;
+$("dash").innerHTML=[["共分析",n+" 檔"],["🟢 買入",b],["🟡 觀望",h],["🔴 賣出",s],["平均評分",n?Math.round(RESULTS.reduce((a,x)=>a+x.score,0)/n):"—"]].map(x=>`<div class="stat"><span>${x[0]}</span><b>${x[1]}</b></div>`).join("")
++RESULTS.map((x,i)=>`<div class="stat"><span>${x.name}（${x.code}）· ${x.market}</span><b class="${x.act==="買入"?"buy":x.act==="賣出"?"sell":"hold"}">${x.act}｜評分 ${x.score}｜${x.trend}</b><span>示範價 ${f2(x.price)}（${x.chg>=0?"+":""}${x.chg.toFixed(2)}%）</span></div>`).join("");
+$("pick").innerHTML=RESULTS.map((x,i)=>`<option value="${i}">${x.code} ${x.name}</option>`).join("");showOne(0);renderTab();}
+function showOne(i){const x=RESULTS[i];if(!x)return;$("pick").value=i;
+const cls=x.act==="買入"?"buy":x.act==="賣出"?"sell":"hold";
+$("report").innerHTML=`<div class="row"><div class="score ${cls}">${x.score}</div><div><b class="${cls}" style="font-size:20px">${x.act}</b> · 趨勢 ${x.trend} · ${x.name}（${x.code}，${x.market}）<div class="muted">核心結論（規則引擎 mock，非 LLM）：${x.why.join("；")}。</div></div></div>
+<h3>買賣點位（示範價推算）</h3><div class="grid">${[["理想買入",x.pts.ideal],["次級買入",x.pts.second],["止損",x.pts.stop],["止盈目標",x.pts.target]].map(p=>`<div class="stat"><span>${p[0]}</span><b>${f2(p[1])}</b></div>`).join("")}</div>
+<h3>🚨 風險警報</h3><ul>${x.risks.map(r=>"<li>"+r+"</li>").join("")}</ul>
+<h3>✨ 利好催化</h3><ul>${x.cats.map(r=>"<li>"+r+"</li>").join("")}</ul>
+<h3>操作檢查清單</h3>${["確認趨勢與評分方向一致","買入價不追高於理想買入太多","已設止損 "+f2(x.pts.stop),"單檔部位不超過總資金上限（自訂）","新聞／公告已人工複核（本頁為 mock）"].map(c=>`<label style="display:block;padding:3px 0"><input type="checkbox"> ${c}</label>`).join("")}`;
+$("tech").innerHTML=`<h3>技術面 <span class="tag mock">mock 行情真計算</span></h3><table><tr><th>指標</th><th>值</th><th>判讀</th></tr>
+<tr><td>MA5／MA20／MA60</td><td>${f2(x.m5)}／${f2(x.m20)}／${f2(x.m60)}</td><td>${x.m5>x.m20?"短多排列":"短空排列"}</td></tr>
+<tr><td>RSI(14)</td><td>${x.rsi.toFixed(1)}</td><td>${x.rsi>70?"過熱":x.rsi<30?"超賣":"中性"}</td></tr>
+<tr><td>20日動能</td><td>${x.mom20.toFixed(2)}%</td><td>${x.mom20>0?"上行":"下行"}</td></tr>
+<tr><td>量比 5/20</td><td>${x.vr.toFixed(2)}</td><td>${x.vr>1.2?"放量":x.vr<0.8?"縮量":"平穩"}</td></tr>
+<tr><td>20日高／低</td><td>${f2(x.hi)}／${f2(x.lo)}</td><td>支撐壓力參考</td></tr></table>
+<p class="muted small">原版另含公告、報告輔助數據、社交輿情（僅美股）— 本頁 <span class="tag blk">blocked</span>，未杜撰。</p>`;
+const fd=x.fund;$("fund").innerHTML=`<h3>基本面 <span class="tag mock">mock</span></h3><div class="grid">${[["本益比 PE",fd.pe],["股價淨值比 PB",fd.pb],["ROE %",fd.roe],["營收成長 %",fd.rev],["EPS 成長 %",fd.eps],["殖利率 %",fd.div],["市值（示範，億）",fd.mcap]].map(p=>`<div class="stat"><span>${p[0]}</span><b>${p[1]}</b></div>`).join("")}</div>`;
+$("news").innerHTML=`<h3>新聞 <span class="tag mock">mock</span></h3><table><tr><th>標題（示範）</th><th>情緒</th><th>來源</th></tr>${x.news.map(n=>`<tr><td>${n.title}（${n.days} 天前）</td><td>${n.tone>0?"🟢 正":n.tone<0?"🔴 負":"🟡 中"}</td><td>${n.src}</td></tr>`).join("")}</table>`;
+draw(x);}
+function draw(x){const cv=$("cv"),ctx=cv.getContext("2d"),W=cv.width,H=cv.height;ctx.clearRect(0,0,W,H);
+const c=x.bars.map(b=>b.c),all=[...x.bars.map(b=>b.h),...x.bars.map(b=>b.l)],mx=Math.max(...all),mn=Math.min(...all);
+const Y=p=>H*0.78-(p-mn)/(mx-mn)*H*0.7,X=i=>20+i*(W-40)/59;
+ctx.strokeStyle="#9aa7b4";ctx.beginPath();ctx.moveTo(20,H*0.78);ctx.lineTo(W-20,H*0.78);ctx.stroke();
+x.bars.forEach((b,i)=>{ctx.strokeStyle=b.c>=b.o?"#12805c":"#c0392b";ctx.beginPath();ctx.moveTo(X(i),Y(b.h));ctx.lineTo(X(i),Y(b.l));ctx.stroke();
+ctx.fillStyle=ctx.strokeStyle;const y1=Y(Math.max(b.o,b.c)),y2=Y(Math.min(b.o,b.c));ctx.fillRect(X(i)-3,y1,6,Math.max(1,y2-y1));});
+const vmax=Math.max(...x.bars.map(b=>b.v));x.bars.forEach((b,i)=>{ctx.fillStyle="rgba(120,140,160,.55)";const hh=b.v/vmax*H*0.16;ctx.fillRect(X(i)-3,H-hh,6,hh);});
+[[5,"#e67e22"],[20,"#8e44ad"],[60,"#7f8c8d"]].forEach(([n,col])=>{ctx.strokeStyle=col;ctx.lineWidth=1.6;ctx.beginPath();
+c.forEach((_,i)=>{const s=c.slice(Math.max(0,i-n+1),i+1),m=s.reduce((a,b)=>a+b,0)/s.length;i?ctx.lineTo(X(i),Y(m)):ctx.moveTo(X(i),Y(m));});ctx.stroke();ctx.lineWidth=1;});
+ctx.fillStyle="#62707f";ctx.font="13px sans-serif";ctx.fillText("高 "+f2(mx)+"　低 "+f2(mn)+"　示範價 "+f2(x.price),22,18);}
+$("pick").onchange=e=>showOne(+e.target.value);
+async function run(){const codes=$("codes").value.split(/[,\s]+/).map(s=>s.trim()).filter(Boolean);
+if(!codes.length){alert("請先輸入至少一檔代碼");return}
+$("prog").style.display="block";const steps=["讀取自選股 STOCK_LIST（子集）","抓取行情／K線（mock，原版 AkShare/Baostock/YFinance 等）","計算技術指標","基本面與新聞（mock）","評分與決策報告（規則引擎 mock，非 LLM）","產生推送預覽"];
+for(let i=0;i<steps.length;i++){$("bar").value=(i+1)/steps.length*100;$("step").textContent="任務進度 "+(i+1)+"/"+steps.length+"："+steps[i];await new Promise(r=>setTimeout(r,160));}
+RESULTS=codes.map(c=>analyze(gen(c)));HISTORY.unshift({t:new Date().toLocaleString("zh-TW"),codes:codes.join(","),summary:RESULTS.map(x=>x.code+" "+x.act+" "+x.score).join("；")});
+render();pushPreview();marketReview();}
+$("run").onclick=run;$("codes").addEventListener("keydown",e=>{if(e.key==="Enter")run()});
+$("theme").onclick=()=>document.body.classList.toggle("dark");
+function importCodes(text){const cs=text.split(/\r?\n/).map(l=>l.split(/[,;\t]/)[0].trim()).filter(x=>x&&!/code|代碼/i.test(x));
+if(cs.length){$("codes").value=cs.join(",");$("impMsg").textContent="已匯入 "+cs.length+" 檔，按「開始分析」";}else $("impMsg").textContent="匯入不到代碼，請檢查格式";}
+$("csvBtn").onclick=()=>importCodes($("csv").value);
+$("csvFile").onchange=e=>{const f=e.target.files[0];if(f)f.text().then(importCodes);};
+$("clipBtn").onclick=async()=>{try{importCodes(await navigator.clipboard.readText())}catch(e){$("impMsg").textContent="剪貼簿讀取被拒，請手動貼到上方文字框（blocked by browser permission）";}};
+function pushPreview(){if(!RESULTS.length)return;const b=RESULTS.filter(x=>x.act==="買入").length,s=RESULTS.filter(x=>x.act==="賣出").length,h=RESULTS.length-b-s;
+const d=new Date().toISOString().slice(0,10);
+$("pushOut").textContent=`【${$("chan").value} 推送預覽 · mock，未真的送出】\n🎯 ${d} 決策儀表盤\n共分析${RESULTS.length}隻股票 | 🟢買入:${b} 🟡觀望:${h} 🔴賣出:${s}\n\n📊 分析結果摘要\n`+
+RESULTS.map(x=>`${x.act==="買入"?"🟢":x.act==="賣出"?"🔴":"🟡"} ${x.name}(${x.code}): ${x.act} | 評分 ${x.score} | ${x.trend}`).join("\n")+
+`\n\n🚨 風險警報:\n`+RESULTS.flatMap(x=>x.risks.slice(0,1).map(r=>x.name+"："+r)).join("\n")+
+`\n\n✨ 利好催化:\n`+RESULTS.flatMap(x=>x.cats.slice(0,1).map(r=>x.name+"："+r)).join("\n")+
+`\n\n（示範數據，非投資建議）`;}
+$("pushBtn").onclick=pushPreview;$("chan").onchange=pushPreview;
+$("copyPush").onclick=async()=>{try{await navigator.clipboard.writeText($("pushOut").textContent);$("pushMsg").textContent="已複製";}catch(e){$("pushMsg").textContent="複製失敗，請手動選取";}};
+function marketReview(){const r=rng(hash("market"+new Date().toDateString()));const idx=[["上證指數",3250],["深證成指",10521],["創業板指",2156],["台股加權",23000],["S&P 500",5900]];
+$("market").textContent="🎯 大盤復盤（mock 示範，非即時指數）\n📊 主要指數\n"+idx.map(i=>{const ch=(r()-0.45)*2.4;return`- ${i[0]}: ${(i[1]*(1+ch/100)).toFixed(2)} (${ch>=0?"🟢+":"🔴"}${ch.toFixed(2)}%)`}).join("\n")+
+`\n📈 市場概況（示範）\n上漲: ${Math.round(1500+r()*3000)} | 下跌: ${Math.round(800+r()*2000)} | 漲停: ${Math.round(r()*160)} | 跌停: ${Math.round(r()*20)}\n🔥 板塊表現（示範）\n領漲: 互聯網服務、文化傳媒、小金屬\n領跌: 保險、航空機場、光伏設備`;}
+const STRATS=["均線金叉","纏論","波浪理論","多頭趨勢","量化因子","熱點題材","事件驅動","成長品質","預期重估"];
+$("strat").innerHTML=STRATS.map(s=>`<option>${s}</option>`).join("");
+function ask(){const x=RESULTS[+$("pick").value||0];const q=$("q").value.trim()||"現在能買嗎？";
+$("chat").innerHTML+=`<div class="msg me">我（${$("strat").value}）：${q}</div>`;
+const ans=x?`【${$("strat").value} · 規則回答 mock，非 LLM】${x.name}（${x.code}）評分 ${x.score}、建議 ${x.act}、趨勢 ${x.trend}。依據：${x.why.join("；")}。理想買入 ${f2(x.pts.ideal)}、止損 ${f2(x.pts.stop)}、止盈 ${f2(x.pts.target)}。主要風險：${x.risks[0]}。催化：${x.cats[0]}。（示範數據）`:"請先按「開始分析」。";
+$("chat").innerHTML+=`<div class="msg">${ans}</div>`;$("q").value="";$("chat").scrollTop=1e9;}
+$("ask").onclick=ask;$("q").addEventListener("keydown",e=>{if(e.key==="Enter")ask()});
+$("exportChat").onclick=()=>download("策略問股會話.md",$("chat").innerText||"（無會話）");
+function download(name,text){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type:"text/markdown"}));a.download=name;a.click();}
+function mdReport(){return "# 決策儀表盤（示範數據 mock）\n\n"+RESULTS.map(x=>`## ${x.name}（${x.code}，${x.market}）\n- 建議：${x.act}｜評分 ${x.score}｜趨勢 ${x.trend}\n- 示範價 ${f2(x.price)}，理想買入 ${f2(x.pts.ideal)}，次級 ${f2(x.pts.second)}，止損 ${f2(x.pts.stop)}，止盈 ${f2(x.pts.target)}\n- 風險：${x.risks.join("；")}\n- 催化：${x.cats.join("；")}`).join("\n\n")+"\n\n> 非投資建議。";}
+let TAB="hist";
+$("tabs").onclick=e=>{if(!e.target.dataset.t)return;TAB=e.target.dataset.t;[...$("tabs").children].forEach(b=>b.classList.toggle("on",b.dataset.t===TAB));renderTab();};
+function renderTab(){const el=$("tabBody");
+if(TAB==="hist")el.innerHTML=HISTORY.length?`<table><tr><th>時間</th><th>自選股</th><th>摘要</th></tr>${HISTORY.map(h=>`<tr><td>${h.t}</td><td>${h.codes}</td><td>${h.summary}</td></tr>`).join("")}</table><p class="muted small">僅本頁記憶體（子集；原版有持久化歷史報告）。</p>`:"尚無歷史，先跑一次分析。";
+else if(TAB==="md")el.innerHTML=`<pre>${mdReport().replace(/</g,"&lt;")}</pre><button class="ghost" onclick="download('決策報告.md',mdReport())">下載 Markdown</button>`;
+else if(TAB==="bt"){const x=RESULTS[+$("pick").value||0];if(!x){el.textContent="先分析";return}
+let cash=100000,sh=0,trades=0;const c=x.bars.map(b=>b.c);
+for(let i=20;i<c.length;i++){const m5=c.slice(i-4,i+1).reduce((a,b)=>a+b,0)/5,m20=c.slice(i-19,i+1).reduce((a,b)=>a+b,0)/20;
+if(m5>m20&&sh===0){sh=cash/c[i];cash=0;trades++}else if(m5<m20&&sh>0){cash=sh*c[i];sh=0;trades++}}
+const end=cash+sh*c.at(-1),bh=100000*c.at(-1)/c[20];
+el.innerHTML=`<p><b>${x.name}</b> MA5/MA20 交叉回測（示範 60 日、未計費用滑價，子集）：期末 ${end.toFixed(0)}（${((end/100000-1)*100).toFixed(2)}%），交易 ${trades} 次；買入持有對照 ${bh.toFixed(0)}（${((bh/100000-1)*100).toFixed(2)}%）。</p>`;}
+else if(TAB==="hold"){el.innerHTML=`<div class="row"><input type="text" id="hCode" placeholder="代碼" style="flex:0 1 140px"><input type="text" id="hQty" placeholder="股數" style="flex:0 1 100px"><input type="text" id="hCost" placeholder="成本價" style="flex:0 1 110px"><button id="hAdd">加入持倉</button></div>
+<table style="margin-top:10px"><tr><th>代碼</th><th>股數</th><th>成本</th><th>示範價</th><th>損益（示範）</th></tr>${HOLDINGS.map(h=>{const p=analyze(gen(h.code)).price;return`<tr><td>${h.code}</td><td>${h.qty}</td><td>${h.cost}</td><td>${f2(p)}</td><td>${((p-h.cost)*h.qty).toFixed(0)}（${((p/h.cost-1)*100).toFixed(2)}%）</td></tr>`}).join("")}</table>`;
+$("hAdd").onclick=()=>{const q=+$("hQty").value,co=+$("hCost").value;if($("hCode").value&&q&&co){HOLDINGS.push({code:$("hCode").value.trim(),qty:q,cost:co});renderTab();}};}
+else if(TAB==="cfg")el.innerHTML=`<p class="muted">原版配置（Secrets／.env）：AI 模型至少一個（MODELFLARE_KEY、LLM_X6AI_API_KEY、GEMINI_API_KEY、DEEPSEEK_API_KEY、ANTHROPIC_API_KEY、OPENAI_API_KEY／BASE_URL／MODEL）、通知渠道、STOCK_LIST、新聞源（SERPAPI/TAVILY/BOCHA/BRAVE/MINIMAX/SEARXNG）、行情源（TUSHARE_TOKEN、Longbridge）。<b>本頁不收集任何金鑰</b> <span class="tag blk">blocked</span>，以下僅示範選項（mock，不生效）：</p>
+<div class="row"><label>模型 <select><option>Gemini</option><option>DeepSeek</option><option>Claude</option><option>OpenAI 兼容</option><option>通義千問</option><option>Ollama 本地</option><option>Modelflare</option><option>x6.ai</option></select></label>
+<label>行情源 <select><option>AkShare（免費）</option><option>Baostock</option><option>YFinance</option><option>Tushare</option><option>Pytdx</option><option>Longbridge</option></select></label>
+<label>新聞源 <select><option>SerpAPI</option><option>Tavily</option><option>Bocha</option><option>Brave</option><option>MiniMax</option><option>SearXNG</option></select></label>
+<label>排程 <input type="text" value="工作日 18:00（北京時間）" style="flex:none"></label>
+<label><input type="checkbox" checked> 非交易日不執行（原版預設；本頁不真的排程）</label></div>`;
+else el.innerHTML=`<p class="muted">原版三種方式（文件說明，本頁不執行 <span class="tag blk">blocked</span>）：</p><ul>
+<li><b>GitHub Actions（推薦）</b>：Fork → Settings→Secrets and variables→Actions 配置金鑰／STOCK_LIST → 啟用 Actions → 手動 Run workflow；預設工作日 18:00（北京）自動執行，非交易日不執行。</li>
+<li><b>本地／桌面客戶端</b>：<code>git clone … && pip install -r requirements.txt && cp .env.example .env && python main.py</code>；常用 <code>--debug --dry-run --stocks … --market-review --schedule --serve-only --webui --webui-only</code>，Web 介面 http://127.0.0.1:8000。</li>
+<li><b>Docker／FastAPI 服務</b>：見原版完整指南。</li>
+<li><b>Agent 插件安裝</b>：README 有此章節（本頁未盤點細節，不杜撰）。</li></ul>`;}
+const COV=[
+["AI決策報告：核心結論","mock","規則引擎組句，非LLM"],["評分","mock","指標加權真計算，數據示範"],["趨勢判斷","mock","MA排列推導"],["買賣點位","mock","理想/次級/止損/止盈由示範價推算"],["風險警報","mock","規則觸發"],["催化因素","mock","規則觸發"],["操作檢查清單","子集","可勾選，內容展示站整理"],
+["多市場：A股","mock","6位數字辨識"],["港股","mock","hk前綴"],["美股","mock","英文字母"],["日股","mock",".T"],["韓股","mock",".KS"],["台股","mock",".TW"],["澳股 ASX","mock",".AX"],["ETF","子集","代碼可輸入（如0050.TW），無ETF專屬數據"],
+["行情／K線","mock","60日示範K線圖"],["技術指標","mock","MA/RSI/動能/量比真計算"],["新聞","mock","示範標題與情緒"],["公告","blocked","無真數據源"],["基本面","mock","PE/PB/ROE等示範值"],["報告輔助數據","blocked","未盤點欄位，不杜撰"],
+["Web工作台：手動分析","子集","本頁核心迴圈"],["任務進度","子集","步驟進度條模擬"],["歷史報告","子集","本頁記憶體"],["完整 Markdown","子集","可下載"],["回測","子集","MA交叉、未計費用"],["持倉","子集","示範價損益"],["配置管理","mock","選項示範，不收金鑰"],["淺色／深色主題","真做","本頁切換"],["桌面工作台／客戶端","blocked","不安裝原版"],
+["Agent策略問股：多輪追問","mock","規則回答"],["20種內建策略","子集","僅README明列9種，其餘11種未列名"],["Web/Bot/API覆蓋","子集","僅Web；Bot/API blocked"],["自訂策略／多Agent編排（實驗性）","blocked",""],["會話匯出","子集","下載md"],["發送到通知渠道／後台執行","blocked","僅預覽"],
+["智能匯入：圖片","blocked",""],["CSV匯入","子集","文字貼上＋檔案"],["Excel匯入","blocked",""],["剪貼簿匯入","子集","需瀏覽器授權"],["代碼/名稱補全","子集","內建示範清單"],["拼音/別名補全","blocked",""],
+["GitHub Actions自動化","blocked","僅文件說明"],["Docker","blocked","僅文件說明"],["本地定時任務","blocked","僅文件說明"],["FastAPI服務","blocked",""],["交易日檢查/斷點續傳","blocked","僅文件說明"],
+["推送：企業微信","mock","預覽格式"],["飛書","mock","預覽"],["Telegram","mock","預覽"],["Discord","mock","預覽"],["Slack","mock","預覽"],["郵件","mock","預覽"],["決策儀表盤推送格式","mock","照README範例"],["大盤復盤","mock","示範指數"],
+["AI模型接入（Modelflare/x6/Gemini/OpenAI兼容/DeepSeek/通義/Claude/Ollama）","blocked","不接LLM、不收金鑰"],["行情數據源（AkShare/Tushare/Pytdx/Baostock/YFinance/Longbridge）","blocked","示範數據代替"],["新聞搜尋（SerpAPI/Tavily/Bocha/Brave/MiniMax/SearXNG）","blocked",""],["社交輿情（Reddit/X/Polymarket，僅美股）","blocked",""],
+["本地命令 --debug/--dry-run/--stocks/--market-review/--schedule/--serve-only/--webui","blocked","僅文件列出"],["Agent插件安裝","blocked","README有章節，未盤點細節"]];
+document.querySelector("#cov tbody").innerHTML=COV.map((r,i)=>`<tr><td>${i+1}</td><td>${r[0]}</td><td><span class="tag ${r[1]==="blocked"?"blk":r[1]==="mock"?"mock":r[1]==="真做"?"real":"sub"}">${r[1]}</span></td><td>${r[2]}</td></tr>`).join("");
+const ok=COV.filter(r=>r[1]!=="blocked").length,blk=COV.length-ok;
+$("covSum").innerHTML=`共盤點 <b>${COV.length}</b> 項：可操作（含 mock／子集／真做）<b>${ok}</b> 項（${(ok/COV.length*100).toFixed(1)}%），blocked <b>${blk}</b> 項。核心迴圈（輸入股票→技術/基本/新聞分析→評分與操作建議→推送預覽）<b>4/4</b> 可操作，但數據與 LLM 皆為 mock——「真接原版數據/模型/推送」覆蓋為 0，不冒充。`;
+run();
+</script></body></html>
